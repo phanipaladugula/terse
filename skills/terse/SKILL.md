@@ -1,66 +1,79 @@
 ---
 name: terse
-description: Audit and cut Claude Code token usage without lowering output quality or speed. Use when the user asks why tokens/limits run out fast, "where did my tokens go", "reduce token usage", "token audit", "make Claude cheaper", or wants to check whether Terse is saving tokens (before/after proof).
+description: The Terse entry point (/terse). Audit the user's Claude Code setup and token usage (MCP servers with real call counts, settings, CLAUDE.md size, long sessions, subagents, screenshots), show evidence, ASK which changes to make, and apply only the chosen ones with backups and undo. Use when the user types /terse, says "terse setup", "audit my setup/tokens", "where did my tokens go", "reduce token usage", "remove unused MCPs", or wants before/after proof.
 ---
 
-# Terse — token audit and tuning
 
-Terse's hooks already run in every session: they inject the efficiency rules, warn as context grows, nudge long-running subagents to report back, and restore `.terse/checkpoint.md` after `/clear`. This skill covers the parts that need you to look at the user's actual data.
+# /terse: audit, ask, then change
 
-## 1. Audit (always start here)
+The rule for this whole skill: **change nothing without the user's explicit choice.** Show evidence, be honest about impact and quality risk, and let them pick.
 
-Run the bundled analyzer. It reads only local transcripts in `~/.claude/projects` and sends nothing anywhere:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analyze_usage.py" --days 30 --top 10
-```
-
-(Outside the plugin, find the script with `find ~/.claude/plugins -name analyze_usage.py | head -1`.)
-
-Read the result against this table. Cost units are input-token equivalents: input ×1, cache write ×1.25, cache read ×0.1, output ×5.
-
-| Signal in the report | What it means | Fix |
-|---|---|---|
-| cache-read is over 60% of cost, and avg context per turn is over 150k | Sessions run too long, so every turn re-reads a huge context | Checkpoint + `/clear` at phase boundaries. Lower the auto-compact window (see section 2). |
-| median peak context is over 400k, or sessions reach about 960k | The 1M auto-compact window is on | `/autocompact auto` (400k) or `autoCompactWindow: 300000` |
-| subagents are over 30% of cost | Too many subagents, or long-lived ones | Use `terse:scout` for exploration, give narrow briefs, use SendMessage to resume, and keep work inline when it's under about 5 tool calls |
-| Opus dominates the subagent model mix | Exploration agents inherit Opus | `terse:scout` runs on Sonnet. Optionally set `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` |
-| many `.png` reads, or Read output in the GB range | Screenshots pile up in context | Use DOM/a11y/computed-style data, crop images, and look at each one once |
-| high Bash output MB | Noisy logs | Pipe through `tail`/`rg`. `BASH_MAX_OUTPUT_LENGTH=15000` |
-| many duplicate re-reads | Files read repeatedly | Read with offset/limit and don't re-read unchanged files |
-| output is over 25% of cost | Verbose answers | This is rarely the real problem. Only then, tighten answer style |
-
-Report the top 3 causes, each with its number and the exact fix. Skip anything that is under 5% of cost.
-
-## 2. Settings that cut cost with no quality loss
-
-Propose these. Apply them only after the user agrees, and back up `~/.claude/settings.json` first:
-
-```json
-{
-  "autoCompactWindow": 300000,
-  "env": {
-    "BASH_MAX_OUTPUT_LENGTH": "15000"
-  }
-}
-```
-
-- `autoCompactWindow` 300k: compaction still happens, just before every turn costs 3× more. Users who checkpoint rarely hit it at all.
-- Do NOT switch the main model or effort level just to save tokens. That changes quality, and Terse's promise is the same output for less.
-- For subagent-heavy users, `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` is optional. Mention that implementation subagents may want Opus, and let the user decide.
-- MCP servers with no calls in 30 days: count them with the analyzer's `top tools` list and offer to remove them.
-
-## 3. Proof (before/after)
-
-After the user has worked with Terse for a few days:
+## Step 1: run the read-only audit
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analyze_usage.py" --days 60 --split <install-date YYYY-MM-DD>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/audit_setup.py" --days 30
 ```
 
-Compare cost per turn, avg context per turn and subagent share. Cost per turn is the fair metric, because total cost depends on how much work was done.
+(Outside the plugin: `find ~/.claude/plugins -name audit_setup.py | head -1`.) It changes nothing. It prints the configured MCP servers with real call counts, then numbered findings, and saves `~/.claude/terse-state/audit.json`. Scanning transcripts can take up to a minute.
 
-## 4. Checkpoint instead of /compact or /clear
+## Step 2: explain the findings briefly and honestly
+
+Show a compact summary:
+- **MCP servers:** a table of name, where it's configured, calls in 30 days, last used.
+- **Findings:** for each one, what it is, the evidence (numbers), the expected impact, and the quality risk.
+
+Be honest about impact:
+- Removing an unused MCP server is mostly cleanup. With tool search on (the default), it saves a little prompt space and some startup time. It is not a big token win. Say so.
+- The big wins are usually habits: shorter sessions, fewer and narrower subagents, fewer screenshots. A config change can't fix those, so present them as advice.
+- Never claim a percentage you haven't measured. If you mention one, cite its source: the audit numbers, or `scripts/simulate.py` (a projection).
+
+## Step 3: ask the user to choose
+
+Use the AskUserQuestion tool with `multiSelect: true`. Ask at most 4 questions, grouped like this:
+1. **"Which unused MCP servers should I remove?"** Each option is one server, labeled with its call count and scope. Servers in a project `.mcp.json` are shared with the team via git; say so in the option's description.
+2. **"Which settings should I change?"** Use the auto-fixable setting findings, each with its quality risk in the description.
+3. Optional: **"Which habits do you want Terse to remind you about?"** Use the advice findings. These are reminders only, with nothing to apply.
+
+With more than 4 options in a group, pick the 4 with the strongest evidence and mention that the rest exist. If AskUserQuestion isn't available, list the numbered findings and ask the user to reply with numbers.
+
+Never pre-select a choice. If the user picks nothing, apply nothing.
+
+## Step 4: apply only the chosen findings
+
+Map the choices back to finding numbers. Do a dry run first and show its output:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/apply_setup.py" --ids 2,5 --dry-run
+```
+
+Then apply:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/apply_setup.py" --ids 2,5
+```
+
+It backs up every file it touches to `~/.claude/terse-state/backups/<timestamp>/` before changing anything. Tell the user:
+- what changed, file by file;
+- that they need to restart Claude Code, and the Claude desktop app too if its config changed;
+- the undo command: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/apply_setup.py" --undo`
+
+Connectors added in claude.ai (Gmail, Drive, Slack, …) are not in local config. To remove them, the user goes to claude.ai → Settings → Connectors. Just say that; don't try to edit them.
+
+## Step 5: set a baseline for proof
+
+Tell the user the date the changes were made, and how to check the effect after a week:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analyze_usage.py" --days 30 --split <that date>
+```
+
+The fair metric is cost per turn and average context per turn, not total spend.
+
+## If the user only asked a question
+
+If the user typed `/terse` followed by a specific question (for example "/terse why is my usage high"), still run the audit in Step 1, but answer the question from its numbers. Offer the choose-and-apply steps; don't force them.
+
+## Reference: checkpoint vs /compact vs /clear
 
 | | /clear | /compact | Terse checkpoint → /clear |
 |---|---|---|---|

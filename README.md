@@ -7,18 +7,20 @@
 
 **Same answers, fewer tokens.** Terse is a Claude Code plugin that goes after the cost driver most token-saving tools don't touch: **every turn re-sends the whole conversation**. A 300k-token session pays for 300k tokens on *every* tool call. Shortening Claude's prose doesn't help much when output is under 10% of the bill.
 
+**Install: run this inside Claude Code** (one time):
+
 ```
 /plugin marketplace add phanipaladugula/terse
 /plugin install terse@terse
 ```
 
-Restart Claude Code, then **start with the audit:**
+Restart Claude Code, then type:
 
 ```
-/terse:setup
+/terse
 ```
 
-`/terse:setup` audits **your** setup first and changes nothing until you choose:
+`/terse` audits **your** setup first and changes nothing until you choose:
 
 1. **Read-only audit.** It lists every MCP server you have (user, project, `.mcp.json`, Claude Desktop) with how often each was *actually called* in your transcripts. It also checks your settings (auto-compact window, tool search, subagent model), oversized CLAUDE.md files, and usage patterns (long sessions, subagent share, screenshot pile-up).
 2. **Evidence for each finding.** Every finding shows its numbers, an honest impact estimate, and its quality risk.
@@ -71,7 +73,7 @@ python3 scripts/analyze_usage.py --days 30
 | **Subagent guard** | A subagent that passes 160k context is told to report back now. The parent can resume it with `SendMessage`; it doesn't respawn and re-read everything. | none: the work continues, it just stops dragging context |
 | **`terse:scout` agent** | Read-only exploration on Sonnet with `maxTurns` and a 150k compaction window. Returns ≤250 words with `file:line` refs, not file dumps. | Sonnet is excellent at search/read; implementation stays on your model |
 | **Session rules** (injected once, ~350 tokens) | Batch independent tool calls (fewer turns = fewer full re-reads). grep, then read with offset/limit. Never re-read unchanged files. Pipe noisy logs through `tail`. Crop screenshots and prefer DOM/a11y data. | none |
-| **`/terse:setup`** | Audits MCP servers (with real call counts), settings, CLAUDE.md and usage, then **asks** what to change and applies only your picks, with backup and undo. | none: you choose |
+| **`/terse`** | Audits MCP servers (with real call counts), settings, CLAUDE.md and usage, then **asks** what to change and applies only your picks, with backup and undo. | none: you choose |
 | **Analyzer + replay simulator** | Shows *your* biggest leaks, and proves the change afterwards with `--split <install-date>`. | — |
 
 ### How it differs from `/compact` and `/clear`
@@ -181,8 +183,7 @@ Everything runs locally. The hooks read only the current session's transcript ta
 ```
 .claude-plugin/   plugin + marketplace manifests
 hooks/            terse_hook.py (session-start, guard) + hooks.json
-skills/setup      audit → ask → apply (with backup/undo)
-skills/terse      audit & tuning playbook
+skills/terse      /terse: audit → ask → apply (with backup/undo)
 skills/checkpoint structured checkpoint writer
 agents/scout.md   Sonnet read-only explorer
 scripts/          audit_setup.py, apply_setup.py, analyze_usage.py, simulate.py
