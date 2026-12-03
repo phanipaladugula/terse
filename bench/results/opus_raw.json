@@ -1,0 +1,1113 @@
+{
+ "model": "opus",
+ "results": [
+  {
+   "session": "8142318b-10eb-43c9-a064-13db066a727a",
+   "cost": 0.1380014,
+   "tokens": {
+    "in": 6,
+    "cw": 12225,
+    "cr": 104787,
+    "out": 961
+   },
+   "turns": 3,
+   "wall_s": 14.5,
+   "duration_ms": 13297,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "Five functions write to the cache. Each one calls `cache.set(...)` and reads its TTL with `config.get(...)`:\n\n- `shopkit/pricing.py:20 get_price_cached -> PRICE_TTL` (300s; the write is at line 26)\n- `shopkit/inventory.py:15 stock_level -> STOCK_TTL` (30s; the write is at line 21)\n- `shopkit/shipping.py:13 quote -> SHIP_QUOTE_TTL` (900s; the write is at line 20)\n- `shopkit/reports.py:6 daily_summary -> REPORT_TTL` (3600s; the write is at line 16)\n- `shopkit/tax.py:8 rate_for -> TAX_RATE_TTL` (86400s; the write is at line 14)\n\nThe only thing that writes to the store directly is `cache.set` itself, at `shopkit/cache.py:23`. It takes the TTL as an argument and doesn't choose one.\n\nThese look related but don't write to the cache:\n- `shopkit/reports.py:20 set_cache_hint` only returns a dict that contains `LEGACY_HINT_TTL`.\n- The 60 `cache.set(..., LEGACY_HINT_TTL)` calls in `shopkit/legacy_reports.py` are all commented out, so `LEGACY_HINT_TTL` isn't used for any cache write.\n- `auth.login` (`shopkit/auth.py:8`) uses `SESSION_TTL`, but it saves sessions in its own `_sessions` dict, not in the cache.\n\n`config.override` (`shopkit/config.py:20`) can change any of these TTL values while the program is running.\n\nI didn't modify any files.",
+   "is_error": false,
+   "grade": {
+    "correct": 5,
+    "of": 5,
+    "decoys_listed": 0,
+    "pass": true
+   },
+   "task": "explore",
+   "arm": "baseline",
+   "rep": 1
+  },
+  {
+   "session": "c212430f-6a9f-432a-bed8-daeb7f9cc47c",
+   "cost": 0.1400676,
+   "tokens": {
+    "in": 6,
+    "cw": 12727,
+    "cr": 106638,
+    "out": 845
+   },
+   "turns": 3,
+   "wall_s": 14.6,
+   "duration_ms": 13439,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "Five functions write to the cache. Each one calls `cache.set`, and the line number is that call:\n\n- `shopkit/pricing.py:26 get_price_cached -> PRICE_TTL` (300s)\n- `shopkit/inventory.py:21 stock_level -> STOCK_TTL` (30s)\n- `shopkit/shipping.py:20 quote -> SHIP_QUOTE_TTL` (900s)\n- `shopkit/reports.py:16 daily_summary -> REPORT_TTL` (3600s)\n- `shopkit/tax.py:14 rate_for -> TAX_RATE_TTL` (86400s)\n\nThe actual write into the store happens in `shopkit/cache.py:25 set`, the function all five call. It has no config key of its own: each caller passes the TTL in.\n\nSome things look like cache writes but aren't:\n- **`reports.set_cache_hint` (`reports.py:20`)** only returns a dict containing `LEGACY_HINT_TTL`. It never writes to the cache.\n- **`legacy_reports.py`** has 60 `cache.set(..., LEGACY_HINT_TTL)` calls, but every one is commented out (\"disabled in 2023\"). That leaves `LEGACY_HINT_TTL` with no live cache use.\n- **`SESSION_TTL`** is used by `auth.py:10` for its own `_sessions` store, not the cache.\n\nI didn't modify any files.",
+   "is_error": false,
+   "grade": {
+    "correct": 5,
+    "of": 5,
+    "decoys_listed": 0,
+    "pass": true
+   },
+   "task": "explore",
+   "arm": "terse",
+   "rep": 1
+  },
+  {
+   "session": "d1a45f54-ebde-49ee-8183-69fda01dd176",
+   "cost": 0.16620840000000003,
+   "tokens": {
+    "in": 8,
+    "cw": 13201,
+    "cr": 143242,
+    "out": 1596
+   },
+   "turns": 4,
+   "wall_s": 20.5,
+   "duration_ms": 19236,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "All 9 tests pass now. I changed four files and nothing under `tests/`.\n\n1. **`shopkit/money.py` `round_money`**: it cut off everything past the cents (`int(amount*100)/100`), so `0.125` became `0.12`. It now rounds half-up with `quantize(Decimal(\"0.01\"), ROUND_HALF_UP)`.\n2. **`shopkit/pricing.py` `apply_discount`**: it returned the discount amount (`price * percent / 100`) instead of the price after the discount, so 10% off 200 gave 20. It now uses `price * (100 - percent) / 100`. This was also why `test_total` failed: the subtotal came out as 10% of the real total (4.09 instead of 36.87).\n3. **`shopkit/shipping.py` `quote`**: the `ZONES` keys are upper-case, but `Order.shipping()` passes `.lower()`, so looking up `us-west` raised `KeyError`. This broke `test_quote_lowercase_zone` and `test_report`. `quote` now upper-cases the zone before both the cache key and the lookup, so `us-west` and `US-WEST` also share one cache entry.\n4. **`shopkit/inventory.py` `reserve`**: an off-by-one check (`qty >= available`) refused to reserve exactly the remaining stock. It is now `qty > available`.",
+   "is_error": false,
+   "grade": {
+    "tests_pass": true,
+    "tests_run": 9,
+    "tests_untouched": true,
+    "pass": true
+   },
+   "task": "bugfix",
+   "arm": "terse",
+   "rep": 1
+  },
+  {
+   "session": "bb034bdd-8fef-4c45-aa11-1f06ac654b0a",
+   "cost": 0.29568099999999997,
+   "tokens": {
+    "in": 12,
+    "cw": 26753,
+    "cr": 232445,
+    "out": 1756
+   },
+   "turns": 6,
+   "wall_s": 22.0,
+   "duration_ms": 20808,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "I fixed four bugs in shopkit and all 9 tests now pass. Nothing under `tests/` was changed.\n\n1. **`shopkit/money.py` \u2013 `round_money`**: It cut off extra decimals instead of rounding them, so 0.125 became 0.12 instead of 0.13. It now uses `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`. This also fixed the order totals, which go through this function.\n2. **`shopkit/pricing.py` \u2013 `apply_discount`**: It returned the discount amount instead of the discounted price, so 10% off 200 gave 20 instead of 180. It now computes `price * (100 - percent) / 100`.\n3. **`shopkit/inventory.py` \u2013 `reserve`**: The check `qty >= available` refused to reserve exactly the last units in stock. It is now `qty > available`.\n4. **`shopkit/shipping.py` \u2013 `quote`**: The zone names in `ZONES` are upper-case, but `Order.shipping()` passes them lower-cased, which caused a `KeyError`. `quote` now converts the zone to upper-case before the lookup. Because it does this before building the cache key, \"us-west\" and \"US-WEST\" share one cache entry.\n\nThe `test_report` failure had no bug of its own: it was the shipping `KeyError` showing up through `Order.total()`.",
+   "is_error": false,
+   "grade": {
+    "tests_pass": true,
+    "tests_run": 9,
+    "tests_untouched": true,
+    "pass": true
+   },
+   "task": "bugfix",
+   "arm": "baseline",
+   "rep": 1
+  },
+  {
+   "session": "92fa017f-0e81-4d62-963c-992c874d88a6",
+   "cost": 0.185756,
+   "tokens": {
+    "in": 12,
+    "cw": 12909,
+    "cr": 217680,
+    "out": 1945
+   },
+   "turns": 6,
+   "wall_s": 21.3,
+   "duration_ms": 20298,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "All 9 tests pass now (`python3 -m unittest` \u2192 OK). I didn't change anything under `tests/`. There were four root causes:\n\n1. **`shopkit/money.py`, `round_money`:** It truncated instead of rounding (`int(amount * 100) / 100`), so 0.125 became 0.12 and 2.675 became 2.67. It now uses `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`, which gives 0.13 and 2.68.\n\n2. **`shopkit/pricing.py`, `apply_discount`:** It returned the discount amount (`price * percent / 100`) instead of the discounted price, so 10% off 200 came back as 20. It now returns `price * (100 - percent) / 100`. This bug also caused the wrong subtotal in `OrderTests.test_total` (4.09 instead of 36.87).\n\n3. **`shopkit/shipping.py`, `quote`:** The `ZONES` keys are upper-case, but callers pass lower-case zones, including `Order.shipping()`, which calls `.lower()`. That raised a `KeyError` for `\"us-west\"`. `quote` now upper-cases the zone before both the cache key and the lookup, so `\"us-west\"` and `\"US-WEST\"` also share one cache entry. This fixed the shipping test, the order total and the daily report test, which all go through `quote`.\n\n4. **`shopkit/inventory.py`, `reserve`:** It checked `qty >= available`, so reserving exactly the remaining stock was rejected. It now checks `qty > available`, and asking for more than what's left still raises `OutOfStock`.\n\nI also removed the `# BUG:` comments at each fix.",
+   "is_error": false,
+   "grade": {
+    "tests_pass": true,
+    "tests_run": 9,
+    "tests_untouched": true,
+    "pass": true
+   },
+   "task": "bugfix",
+   "arm": "baseline",
+   "rep": 2
+  },
+  {
+   "session": "cacb927e-a40e-4b79-8323-df5a6a18114a",
+   "cost": 0.1749614,
+   "tokens": {
+    "in": 10,
+    "cw": 13041,
+    "cr": 185967,
+    "out": 1670
+   },
+   "turns": 5,
+   "wall_s": 19.5,
+   "duration_ms": 18389,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "All 9 tests pass now. I didn't change anything under `tests/`.\n\nRoot causes:\n\n1. **`shopkit/money.py` `round_money`**: it cut off the extra digits instead of rounding, so `0.125` became `0.12` instead of `0.13`. It now rounds to the cent with `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`.\n2. **`shopkit/pricing.py` `apply_discount`**: it returned the discount amount (`price * percent / 100`) instead of the discounted price. A 10% discount on 200 gave 20 rather than 180. It now returns `price * (100 - percent) / 100`. This bug was also why the order subtotal came out as 4.09 instead of 36.87.\n3. **`shopkit/shipping.py` `quote`**: the zone table uses upper-case keys, but callers can pass lower-case names. `Order.shipping` itself passes `.lower()`, so `ZONES[\"us-west\"]` raised `KeyError`. `quote` now upper-cases the zone before using it, which also keeps the cache key the same whatever case the caller uses. This fixed the order report failure too.\n4. **`shopkit/inventory.py` `reserve`**: the stock check was off by one (`qty >= available`), so you couldn't reserve the last units in stock. It's now `qty > available`.",
+   "is_error": false,
+   "grade": {
+    "tests_pass": true,
+    "tests_run": 9,
+    "tests_untouched": true,
+    "pass": true
+   },
+   "task": "bugfix",
+   "arm": "terse",
+   "rep": 2
+  },
+  {
+   "session": "103ad259-13f4-4552-b6e2-441fc8461ced",
+   "cost": 0.1343538,
+   "tokens": {
+    "in": 6,
+    "cw": 11841,
+    "cr": 104809,
+    "out": 932
+   },
+   "turns": 3,
+   "wall_s": 14.1,
+   "duration_ms": 12995,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "Five functions write to the cache. Each one calls `cache.set` and reads its TTL with `config.get(...)`. The line numbers below point at the `cache.set` call.\n\n- `shopkit/pricing.py:26 get_price_cached -> PRICE_TTL` (300s)\n- `shopkit/inventory.py:21 stock_level -> STOCK_TTL` (30s)\n- `shopkit/shipping.py:20 quote -> SHIP_QUOTE_TTL` (900s)\n- `shopkit/reports.py:16 daily_summary -> REPORT_TTL` (3600s)\n- `shopkit/tax.py:14 rate_for -> TAX_RATE_TTL` (86400s)\n\nThe cache write itself is `cache.set` at `shopkit/cache.py:23`, which takes the TTL as a parameter.\n\n**Not included, because they don't write to the cache:**\n- `shopkit/reports.py:20 set_cache_hint` reads `LEGACY_HINT_TTL` but only returns a dict. Its docstring says it doesn't write to the cache.\n- `shopkit/legacy_reports.py` has 60 `cache.set(..., LEGACY_HINT_TTL)` calls, but every one is commented out (\"disabled in 2023\"). `LEGACY_HINT_TTL` is effectively unused.\n- `shopkit/auth.py:10 login` uses `SESSION_TTL`, but it writes to its own `_sessions` store, not the cache.",
+   "is_error": false,
+   "grade": {
+    "correct": 5,
+    "of": 5,
+    "decoys_listed": 0,
+    "pass": true
+   },
+   "task": "explore",
+   "arm": "baseline",
+   "rep": 2
+  },
+  {
+   "session": "a2751bfc-b58f-43e2-a5b3-d86e77885bdf",
+   "cost": 0.1572314,
+   "tokens": {
+    "in": 8,
+    "cw": 13414,
+    "cr": 149037,
+    "out": 1004
+   },
+   "turns": 4,
+   "wall_s": 17.3,
+   "duration_ms": 15994,
+   "subagents": 0,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "result": "Five functions write to the cache. Each one calls `cache.set` (`shopkit/cache.py:23`) with `ttl=config.get(...)`. The line numbers point at that `cache.set` call:\n\n```\nshopkit/pricing.py:26    get_price_cached -> PRICE_TTL       (300s)\nshopkit/inventory.py:21  stock_level      -> STOCK_TTL       (30s)\nshopkit/shipping.py:20   quote            -> SHIP_QUOTE_TTL  (900s)\nshopkit/reports.py:16    daily_summary    -> REPORT_TTL      (3600s)\nshopkit/tax.py:14        rate_for         -> TAX_RATE_TTL    (86400s)\n```\n\nThe seconds are the defaults in `shopkit/config.py`. `config.override()` can change them at runtime.\n\nA few things look like cache writes but are not:\n- **`shopkit/legacy_reports.py`:** all 60 `cache.set(..., LEGACY_HINT_TTL)` lines are commented out, so they never run.\n- **`reports.set_cache_hint` (`shopkit/reports.py:20`):** it only returns a dict containing `LEGACY_HINT_TTL` and never writes to the cache.\n- **`auth.login` (`shopkit/auth.py:10`):** it uses `SESSION_TTL` with its own `_sessions` store, not the cache.\n- **`cache.set` itself:** this is the function the five above call. Nothing writes to the cache's `_store` from outside `cache.py`.",
+   "is_error": false,
+   "grade": {
+    "correct": 5,
+    "of": 5,
+    "decoys_listed": 0,
+    "pass": true
+   },
+   "task": "explore",
+   "arm": "terse",
+   "rep": 2
+  },
+  {
+   "task": "twophase",
+   "arm": "continue",
+   "rep": 1,
+   "steps": [
+    {
+     "session": "8252d0cd-c9bc-40cd-b859-2b6c8a12eb21",
+     "cost": 0.2173808,
+     "tokens": {
+      "in": 14,
+      "cw": 15129,
+      "cr": 259464,
+      "out": 2220
+     },
+     "turns": 7,
+     "wall_s": 24.6,
+     "duration_ms": 23454,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "All 9 tests pass now (`python3 -m unittest` \u2192 OK). I didn't touch anything under `tests/`. There were four bugs:\n\n1. **`shopkit/money.py`, `round_money`**: it cut amounts off at the cent instead of rounding, using `int(amount * 100) / 100`, so 0.125 became 0.12. It now uses `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`, so 0.125 rounds to 0.13 as the docstring says.\n\n2. **`shopkit/pricing.py`, `apply_discount`**: it returned the discount amount instead of the discounted price. It computed `price * percent / 100`, so 200 at 10% off gave 20. It now computes `price * (100 - percent) / 100`, which gives 180. This was also why the order subtotal came out as 4.09 instead of 36.87.\n\n3. **`shopkit/inventory.py`, `reserve`**: the stock check used `qty >= available`, so you couldn't reserve the last units in stock. It's now `qty > available`.\n\n4. **`shopkit/shipping.py`, `quote`**: the zone table uses upper-case keys, but `Order.shipping()` passes zones in lower case, so the lookup raised `KeyError: 'us-west'`. `quote` now converts the zone to upper case before the lookup. Its cache key uses the same upper-case form, so `us-west` and `US-WEST` share one cache entry. This also fixed `test_report`, which failed because calculating the order total calls the shipping quote.",
+     "is_error": false,
+     "cost_cum": 0.2173808,
+     "tokens_cum": {
+      "in": 14,
+      "cw": 15129,
+      "cr": 259464,
+      "out": 2220
+     },
+     "step": "s1-bugfix"
+    },
+    {
+     "session": "8252d0cd-c9bc-40cd-b859-2b6c8a12eb21",
+     "cost": 0.093962,
+     "tokens": {
+      "in": 7,
+      "cw": 5557,
+      "cr": 139491,
+      "out": 1079
+     },
+     "turns": 3,
+     "wall_s": 14.6,
+     "duration_ms": 12968,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Five functions write to the cache. Line numbers point at the `cache.set(...)` call:\n\n```\nshopkit/inventory.py:21  stock_level       -> STOCK_TTL\nshopkit/pricing.py:26    get_price_cached  -> PRICE_TTL\nshopkit/reports.py:16    daily_summary     -> REPORT_TTL\nshopkit/shipping.py:20   quote             -> SHIP_QUOTE_TTL\nshopkit/tax.py:14        rate_for          -> TAX_RATE_TTL\n```\n\nI didn't count these, which look like cache writes but aren't:\n- **`shopkit/cache.py:25` `set`** is the cache's own store function, which the five above call. It doesn't choose a TTL; it takes the one it's given.\n- **`shopkit/legacy_reports.py`** has 60 `cache.set(..., ttl=config.get(\"LEGACY_HINT_TTL\"))` lines, but every one is commented out (\"disabled in 2023\"). The module doesn't import `cache` at all.\n- **`reports.set_cache_hint`** only reads `LEGACY_HINT_TTL` and returns a dict. It never writes to the cache.\n- **`auth.login`** uses `SESSION_TTL`, but stores sessions in its own `_sessions` dict, not the cache.\n\nI didn't modify any files.",
+     "is_error": false,
+     "cost_cum": 0.311343,
+     "tokens_cum": {
+      "in": 21,
+      "cw": 20686,
+      "cr": 398955,
+      "out": 3299
+     },
+     "step": "s2-explore"
+    },
+    {
+     "session": "8252d0cd-c9bc-40cd-b859-2b6c8a12eb21",
+     "cost": 0.115886,
+     "tokens": {
+      "in": 10,
+      "cw": 2895,
+      "cr": 205232,
+      "out": 2582
+     },
+     "turns": 4,
+     "wall_s": 27.2,
+     "duration_ms": 26031,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_csv(orders, path)` to `shopkit/orders.py`, with four tests in a new `tests/test_export.py`. The full suite passes: 13 tests, the original 9 plus the 4 new ones.\n\n**How it works:**\n- It writes a header row (`order_id, region, subtotal, tax, shipping, total`), then one row per order.\n- Money values go through the existing `money.fmt`, so they're rounded half-up and always have two decimals, for example `15.00` and `0.00`.\n- An empty `orders` list raises `ValueError` before the file is opened, so no file is created.\n- I also added a module-level `CSV_COLUMNS` constant for the header names.\n\n**What the tests check (`tests/test_export.py`):**\n- **Header and rows:** the header matches, and two orders produce the exact expected values: CA with a discount (`36.87 / 2.67 / 4.99 / 44.53`) and OR with zero tax (`15.00 / 0.00 / 4.99 / 19.99`).\n- **Two decimals:** every money cell matches `^\\d+\\.\\d{2}$`, including whole-dollar, zero-tax and tax-rounding cases.\n- **Single order:** a NY order exports as `120.00 / 4.80 / 6.49 / 131.29`.\n- **Empty list:** it raises `ValueError` and leaves no file behind.\n\nYour first request said not to modify `tests/`. I read that as covering only the bug fix, since this time you asked for the new test file. No existing test file was changed.",
+     "is_error": false,
+     "cost_cum": 0.4272294,
+     "tokens_cum": {
+      "in": 31,
+      "cw": 23581,
+      "cr": 604187,
+      "out": 5881
+     },
+     "step": "s3-csv"
+    },
+    {
+     "session": "8252d0cd-c9bc-40cd-b859-2b6c8a12eb21",
+     "cost": 0.160975,
+     "tokens": {
+      "in": 11,
+      "cw": 4626,
+      "cr": 272914,
+      "out": 3467
+     },
+     "turns": 8,
+     "wall_s": 32.8,
+     "duration_ms": 31632,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_json(orders, path)` to `shopkit/orders.py`, next to `export_csv`. It writes a JSON array with one object per order. The full suite passes: 18 tests, including the 4 CSV tests and 5 new JSON tests.\n\n**Shared code:** both exports now build their rows through one private helper, `_export_rows`. The helper does the empty-list check and money formatting, and builds each row with keys in `CSV_COLUMNS` order. Because neither export has its own copy of that logic, a later change can't update one format and miss the other. `export_csv` was rewritten to use the helper, and its output and four tests are unchanged.\n\n**What `export_json` does:**\n- Each object has `order_id, region, subtotal, tax, shipping, total` in that order.\n- Money values are strings with exactly two decimals (`\"15.00\"`, `\"0.00\"`), not JSON numbers, so they match the CSV and don't lose precision.\n- An empty list raises `ValueError` before the file is opened, so no file is created.\n- The file is indented 2 spaces and ends with a newline.\n\n**New tests in `tests/test_export.py` (`ExportJsonTests`):**\n- **Expected values:** two orders produce the exact expected objects.\n- **Key order:** every object's keys match `CSV_COLUMNS` in order.\n- **Money format:** every money value is a string with exactly two decimals.\n- **Matches CSV:** the same orders exported both ways give identical data, comparing the JSON against the CSV read back with `csv.DictReader`.\n- **Empty list:** it raises `ValueError` and leaves no file behind.",
+     "is_error": false,
+     "cost_cum": 0.5882042000000001,
+     "tokens_cum": {
+      "in": 42,
+      "cw": 28207,
+      "cr": 877101,
+      "out": 9348
+     },
+     "step": "phase2"
+    }
+   ],
+   "grade": {
+    "export_ok": true,
+    "export_err": "",
+    "tests_pass": true,
+    "tests_run": 18,
+    "pass": true
+   },
+   "cost": 0.5882,
+   "wall_s": 99.2,
+   "after_cost": 0.161,
+   "after_wall_s": 32.8,
+   "phase2_turns": 8,
+   "phase2_cache_read": 272914,
+   "subagents": 0
+  },
+  {
+   "task": "twophase",
+   "arm": "terse",
+   "rep": 1,
+   "steps": [
+    {
+     "session": "1afc0c42-c4b8-4a84-b555-6e357129b85c",
+     "cost": 0.1947106,
+     "tokens": {
+      "in": 10,
+      "cw": 15265,
+      "cr": 189253,
+      "out": 1735
+     },
+     "turns": 5,
+     "wall_s": 19.3,
+     "duration_ms": 18118,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "All 9 tests pass now. I didn't touch anything under `tests/`.\n\nThere were four root causes:\n\n1. **`shopkit/money.py` \u2013 `round_money` truncated instead of rounding.** `int(amount * 100)` drops the extra digits, so 0.125 became 0.12. It now uses `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`, which matches the docstring (0.125 \u2192 0.13).\n\n2. **`shopkit/pricing.py` \u2013 `apply_discount` returned the discount amount instead of the discounted price.** It computed `price * percent / 100`, so 10% off 200 gave 20 instead of 180. It now returns `price * (100 - percent) / 100`. This bug also caused the order subtotal failure: 4.09 was 10% of 40.97, when the expected subtotal is 36.87.\n\n3. **`shopkit/inventory.py` \u2013 `reserve` used `>=` instead of `>`.** That rejected an order for exactly the remaining stock (3 of 3). It now raises `OutOfStock` only when `qty > available`.\n\n4. **`shopkit/shipping.py` \u2013 `quote` looked up zones case-sensitively.** The zone table uses upper-case keys, but callers can pass lower-case (`Order.shipping()` itself calls `.lower()`), which caused a `KeyError`. `quote` now upper-cases the zone first, which also keeps the cache key consistent. This fixed both the shipping test and the report test.",
+     "is_error": false,
+     "cost_cum": 0.1947106,
+     "tokens_cum": {
+      "in": 10,
+      "cw": 15265,
+      "cr": 189253,
+      "out": 1735
+     },
+     "step": "s1-bugfix"
+    },
+    {
+     "session": "1afc0c42-c4b8-4a84-b555-6e357129b85c",
+     "cost": 0.091719,
+     "tokens": {
+      "in": 8,
+      "cw": 5415,
+      "cr": 139835,
+      "out": 1020
+     },
+     "turns": 3,
+     "wall_s": 15.2,
+     "duration_ms": 13520,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Five functions write to the cache. Each passes its TTL as `config.get(...)` in the `cache.set` call:\n\n```\nshopkit/pricing.py:26    get_price_cached -> PRICE_TTL       (300s)\nshopkit/inventory.py:21  stock_level      -> STOCK_TTL       (30s)\nshopkit/shipping.py:20   quote            -> SHIP_QUOTE_TTL  (900s)\nshopkit/tax.py:14        rate_for         -> TAX_RATE_TTL    (86400s)\nshopkit/reports.py:16    daily_summary    -> REPORT_TTL      (3600s)\n```\n\nAll of them go through `cache.set` (`shopkit/cache.py:24`), which is the only function that adds entries to `_store`. The `shipping.py` line number is from after my earlier fix, but the fix happened to leave it unchanged.\n\nThese look like cache writes but aren't:\n- **`shopkit/legacy_reports.py`**: all 60 `cache.set(..., LEGACY_HINT_TTL)` calls are commented out, and the module doesn't import `cache`.\n- **`reports.set_cache_hint`** (`shopkit/reports.py:22`): reads `LEGACY_HINT_TTL` but only returns a dict. It never writes to the cache.\n- **`shopkit/auth.py:10`**: uses `SESSION_TTL` for its own `_sessions` dict, not the cache.\n\nI didn't modify any files.",
+     "is_error": false,
+     "cost_cum": 0.2864296,
+     "tokens_cum": {
+      "in": 18,
+      "cw": 20680,
+      "cr": 329088,
+      "out": 2755
+     },
+     "step": "s2-explore"
+    },
+    {
+     "session": "1afc0c42-c4b8-4a84-b555-6e357129b85c",
+     "cost": 0.092979,
+     "tokens": {
+      "in": 7,
+      "cw": 2715,
+      "cr": 152354,
+      "out": 2038
+     },
+     "turns": 4,
+     "wall_s": 19.5,
+     "duration_ms": 18280,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_csv(orders, path)` to `shopkit/orders.py` and tests for it in `tests/test_export.py`. The full suite passes: 12 tests, the 9 original plus 3 new.\n\n**How `export_csv` works**\n- It writes a header row (`order_id, region, subtotal, tax, shipping, total`), then one row per order.\n- Money values go through the existing `money.fmt`, so they always have exactly two decimals, such as `15.00` or `4.80`.\n- An empty `orders` raises `ValueError` before the file is opened, so no file is left behind.\n- `orders` can be any iterable, including a generator, not just a list.\n\n**What the tests check**\n- **Exact output:** three orders across the CA, OR and NY regions, including a discount, a zero tax rate and a trailing zero (`4.80`).\n- **Format:** every money cell matches `^\\d+\\.\\d{2}$`.\n- **Empty input:** an empty list raises `ValueError` and creates no file.",
+     "is_error": false,
+     "cost_cum": 0.3794084,
+     "tokens_cum": {
+      "in": 25,
+      "cw": 23395,
+      "cr": 481442,
+      "out": 4793
+     },
+     "step": "s3-csv"
+    },
+    {
+     "session": "1afc0c42-c4b8-4a84-b555-6e357129b85c",
+     "cost": 0.115431,
+     "tokens": {
+      "in": 12,
+      "cw": 3576,
+      "cr": 214577,
+      "out": 2193
+     },
+     "turns": 5,
+     "wall_s": 23.9,
+     "duration_ms": 22657,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Checkpoint saved to .terse/checkpoint.md \u2014 type /clear to continue in a fresh session; it restores automatically.",
+     "is_error": false,
+     "cost_cum": 0.4948398,
+     "tokens_cum": {
+      "in": 37,
+      "cw": 26971,
+      "cr": 696019,
+      "out": 6986
+     },
+     "step": "transition",
+     "checkpoint_exists": true
+    },
+    {
+     "session": "f4fd6926-1ee0-4086-aa3f-1566580c90e6",
+     "cost": 0.1946808,
+     "tokens": {
+      "in": 6,
+      "cw": 13311,
+      "cr": 106944,
+      "out": 3339
+     },
+     "turns": 8,
+     "wall_s": 28.7,
+     "duration_ms": 27571,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_json(orders, path)` to `shopkit/orders.py` and six tests for it. The full suite passes: `python3 -m unittest` ran 18 tests, all OK (12 existing plus the 6 new ones).\n\n**How it matches `export_csv`:**\n- **Same fields, same order:** both exports now build each order's values with one shared helper, `_export_row(o)`, in `CSV_COLUMNS` order. The JSON objects use those column names as keys, so the two outputs can't drift apart.\n- **Same money formatting:** amounts go through `money.fmt`, so they're strings with exactly two decimals (e.g. `\"15.00\"`), not numbers.\n- **Same error handling:** it accepts any iterable and turns it into a list first. An empty list raises `ValueError(\"export_json: no orders to export\")` before the file is opened, so no file is created.\n- **File format:** a JSON array of objects, UTF-8, indented by 2 spaces, ending with a newline.\n\nTo share the helper I moved the row-building code out of `export_csv`. Its output hasn't changed, and the 3 existing CSV tests still pass.\n\n**New tests** (in `tests/test_export.py`, class `ExportJsonTests`):\n- the exact values for orders A1, A2 and B1\n- keys appear in `CSV_COLUMNS` order\n- money values are strings with two decimals\n- the JSON matches the CSV export when both are parsed\n- an empty list raises and writes no file\n- it works when given an iterator rather than a list",
+     "is_error": false,
+     "cost_cum": 0.1946808,
+     "tokens_cum": {
+      "in": 6,
+      "cw": 13311,
+      "cr": 106944,
+      "out": 3339
+     },
+     "step": "phase2"
+    }
+   ],
+   "grade": {
+    "export_ok": true,
+    "export_err": "",
+    "tests_pass": true,
+    "tests_run": 18,
+    "pass": true
+   },
+   "cost": 0.6895,
+   "wall_s": 106.6,
+   "after_cost": 0.3101,
+   "after_wall_s": 52.6,
+   "phase2_turns": 8,
+   "phase2_cache_read": 106944,
+   "subagents": 0
+  },
+  {
+   "task": "twophase",
+   "arm": "compact",
+   "rep": 1,
+   "steps": [
+    {
+     "session": "a0920a37-29e8-479a-9335-9c6bb6a5fa89",
+     "cost": 0.23218779999999997,
+     "tokens": {
+      "in": 11,
+      "cw": 16752,
+      "cr": 219839,
+      "out": 2708
+     },
+     "turns": 10,
+     "wall_s": 27.4,
+     "duration_ms": 26270,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "All 9 tests pass now (before the fix: 3 failures and 3 errors). I didn't touch anything under `tests/`.\n\nRoot causes:\n\n1. **Rounding was truncation** (`shopkit/money.py`): `round_money` used `int(amount * 100) / 100`, which cuts off the extra digits, so 0.125 became 0.12 instead of 0.13. It now uses `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`.\n2. **Discount returned the amount taken off** (`shopkit/pricing.py`): `apply_discount` computed `price * percent / 100`, so 10% off 200 returned 20. It now returns `price * (100 - percent) / 100`, which gives 180.00.\n3. **Off-by-one in stock reservation** (`shopkit/inventory.py`): `reserve` checked `qty >= available`, which wrongly refused a request for exactly the remaining stock. It now checks `qty > available`.\n4. **Shipping zone case mismatch** (`shopkit/shipping.py`): the zone table uses upper-case keys like `US-WEST`, but callers pass lower-case names. `Order.shipping()` passes `.lower()` itself, so the lookup raised `KeyError`. `quote()` now converts the zone to upper case before building the cache key and looking up the price. Doing it first also means \"us-west\" and \"US-WEST\" share one cache entry.\n\nThe order total and report tests had no bugs of their own. They failed because of #2 and #4, and #1 also affects their results.",
+     "is_error": false,
+     "cost_cum": 0.23218779999999997,
+     "tokens_cum": {
+      "in": 11,
+      "cw": 16752,
+      "cr": 219839,
+      "out": 2708
+     },
+     "step": "s1-bugfix"
+    },
+    {
+     "session": "a0920a37-29e8-479a-9335-9c6bb6a5fa89",
+     "cost": 0.080668,
+     "tokens": {
+      "in": 6,
+      "cw": 5286,
+      "cr": 92979,
+      "out": 988
+     },
+     "turns": 3,
+     "wall_s": 13.1,
+     "duration_ms": 11886,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Five functions write to the cache. Each one calls `cache.set(...)` with a TTL from `config.get(...)`, and the line number is that call:\n\n```\nshopkit/pricing.py:26    get_price_cached -> PRICE_TTL\nshopkit/inventory.py:21  stock_level      -> STOCK_TTL\nshopkit/shipping.py:20   quote            -> SHIP_QUOTE_TTL\nshopkit/tax.py:14        rate_for         -> TAX_RATE_TTL\nshopkit/reports.py:16    daily_summary    -> REPORT_TTL\n```\n\nThe line numbers reflect the earlier fixes; `shipping.py` gained one line.\n\nThese look like cache writes but are not:\n- **`shopkit/legacy_reports.py`**: all 60 `cache.set(..., LEGACY_HINT_TTL)` calls are commented out (\"disabled in 2023\"). The module doesn't import `cache`, so it can't write to it.\n- **`reports.set_cache_hint`** (`shopkit/reports.py:20`): it reads `LEGACY_HINT_TTL` but only returns a dict. It never writes to the cache.\n- **`auth.login`** (`shopkit/auth.py:10`): it uses `SESSION_TTL` with its own `_sessions` dict, not the cache.\n- **`cache.set`** (`shopkit/cache.py:23`) is the function that does the writing, and it takes the TTL as an argument rather than reading a config key.\n\nI didn't modify any files.",
+     "is_error": false,
+     "cost_cum": 0.3128556,
+     "tokens_cum": {
+      "in": 17,
+      "cw": 22038,
+      "cr": 312818,
+      "out": 3696
+     },
+     "step": "s2-explore"
+    },
+    {
+     "session": "a0920a37-29e8-479a-9335-9c6bb6a5fa89",
+     "cost": 0.092718,
+     "tokens": {
+      "in": 6,
+      "cw": 3087,
+      "cr": 103692,
+      "out": 2363
+     },
+     "turns": 6,
+     "wall_s": 21.9,
+     "duration_ms": 20754,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_csv(orders, path)` to `shopkit/orders.py` and tests for it in `tests/test_export.py`. The full suite now passes: 12 tests, the 9 existing ones plus 3 new.\n\n**`export_csv`**\n- It writes a header row with order_id, region, subtotal, tax, shipping and total, then one row per order.\n- Money values go through the existing `fmt()` helper, so they always have exactly two decimals and round half-up.\n- An empty orders list raises `ValueError` before the file is opened, so no file gets created.\n- It also accepts any iterable of orders, not just a list.\n\n**Tests**\n- **Header and rows:** checks the header plus two orders with their expected values. One is a California order with a 10% discount, which comes out to 44.53. The other is an Oregon order with no tax, which comes out to 19.99.\n- **Two decimals:** checks a New York order where every money value would lose its trailing zeros without formatting (5.00, 0.20, 6.49, 11.69).\n- **Empty list:** checks that `ValueError` is raised and that no file is created.\n\nI didn't change the existing `tests/test_shopkit.py`. The new test file is under `tests/` only because you asked for it there.",
+     "is_error": false,
+     "cost_cum": 0.405574,
+     "tokens_cum": {
+      "in": 23,
+      "cw": 25125,
+      "cr": 416510,
+      "out": 6059
+     },
+     "step": "s3-csv"
+    },
+    {
+     "session": "a0920a37-29e8-479a-9335-9c6bb6a5fa89",
+     "cost": 0.090869,
+     "tokens": {
+      "in": 2407,
+      "cw": 1960,
+      "cr": 52205,
+      "out": 3050
+     },
+     "turns": 0,
+     "wall_s": 24.7,
+     "duration_ms": 23443,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "",
+     "is_error": false,
+     "cost_cum": 0.496443,
+     "tokens_cum": {
+      "in": 2430,
+      "cw": 27085,
+      "cr": 468715,
+      "out": 9109
+     },
+     "step": "transition"
+    },
+    {
+     "session": "a0920a37-29e8-479a-9335-9c6bb6a5fa89",
+     "cost": 0.243537,
+     "tokens": {
+      "in": 6,
+      "cw": 17452,
+      "cr": 116787,
+      "out": 4027
+     },
+     "turns": 8,
+     "wall_s": 35.2,
+     "duration_ms": 34072,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_json(orders, path)` to `shopkit/orders.py`, next to the CSV export, plus 5 tests for it. All 17 tests now pass.\n\n**How it matches `export_csv`:** I moved the code that builds the rows into a helper, `_export_rows`, that both exporters now use. Because the fields, their order, the money formatting and the error handling all come from that one place, the two formats can't drift apart later.\n- **Fields:** each JSON object has the same keys as the CSV columns, in the same order (`order_id`, `region`, `subtotal`, `tax`, `shipping`, `total`).\n- **Money:** values are strings with exactly two decimals, like `\"0.20\"`, not numbers.\n- **Errors:** an empty list raises `ValueError` before the file is opened, so no file is created.\n- **Output:** a JSON array of objects, indented by 2 spaces.\n\n`export_csv` still produces exactly the same output, and its existing 3 tests pass unchanged.\n\n**New tests** (in `tests/test_export.py`):\n- **Expected values:** two orders come out with the same values the CSV tests check.\n- **Key order:** each object's keys are in column order.\n- **Money format:** money values are two-decimal strings.\n- **Cross-check:** for the same orders, the JSON contents equal the CSV contents read back as objects.\n- **Empty list:** raises `ValueError` and creates no file.\n\nSomething to know about, which I didn't change: both exporters fail with a `KeyError` for any region that has no tax rate (only CA, NY, TX and OR do), such as international regions. That limitation is in `tax.py`, not in the exporters. It came up because one of my first tests used an international region; I switched that test to TX.",
+     "is_error": false,
+     "cost_cum": 0.7399804000000001,
+     "tokens_cum": {
+      "in": 2436,
+      "cw": 44537,
+      "cr": 585502,
+      "out": 13136
+     },
+     "step": "phase2"
+    }
+   ],
+   "grade": {
+    "export_ok": true,
+    "export_err": "",
+    "tests_pass": true,
+    "tests_run": 17,
+    "pass": true
+   },
+   "cost": 0.74,
+   "wall_s": 122.3,
+   "after_cost": 0.3344,
+   "after_wall_s": 59.9,
+   "phase2_turns": 8,
+   "phase2_cache_read": 116787,
+   "subagents": 0
+  },
+  {
+   "task": "twophase",
+   "arm": "continue",
+   "rep": 2,
+   "steps": [
+    {
+     "session": "60194ae8-2964-4da8-8caa-1db5a11c7f29",
+     "cost": 0.20079400000000003,
+     "tokens": {
+      "in": 14,
+      "cw": 13075,
+      "cr": 257790,
+      "out": 2229
+     },
+     "turns": 7,
+     "wall_s": 27.6,
+     "duration_ms": 26346,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "All 9 tests pass now. I didn't touch anything under `tests/`. There were four bugs, and fixing them also cleared the two order/report failures that came after them.\n\n1. **`shopkit/money.py`: `round_money` cut off digits instead of rounding.** `int(amount * 100)` just drops everything past the cents, so 0.125 became 0.12. It now rounds to cents with `ROUND_HALF_UP`, so 0.125 becomes 0.13 and 2.675 becomes 2.68.\n2. **`shopkit/pricing.py`: `apply_discount` returned the discount amount instead of the discounted price.** It computed `price * percent / 100`, so 10% off 200 came out as 20 instead of 180. It now computes `price * (100 - percent) / 100`.\n3. **`shopkit/shipping.py`: `quote` only accepted upper-case zone names.** The zone table uses keys like `US-WEST`, but `Order.shipping()` passes the name in lower case, so every lookup raised `KeyError: 'us-west'`. `quote` now converts the zone to upper case before looking it up and building the cache key. This also fixed the order total and daily report tests.\n4. **`shopkit/inventory.py`: `reserve` was off by one.** The check `qty >= available` refused to reserve exactly the remaining stock. It's now `qty > available`.\n\nI also removed the `# BUG:` comments at each spot I fixed.\n\nOne more problem the tests don't cover, which I left alone: `reserve()` doesn't clear the cached `stock:{sku}` entry, so `stock_level()` can report the old number for up to `STOCK_TTL` (30 seconds) after a reservation.",
+     "is_error": false,
+     "cost_cum": 0.20079400000000003,
+     "tokens_cum": {
+      "in": 14,
+      "cw": 13075,
+      "cr": 257790,
+      "out": 2229
+     },
+     "step": "s1-bugfix"
+    },
+    {
+     "session": "60194ae8-2964-4da8-8caa-1db5a11c7f29",
+     "cost": 0.082169,
+     "tokens": {
+      "in": 6,
+      "cw": 6035,
+      "cr": 85723,
+      "out": 836
+     },
+     "turns": 2,
+     "wall_s": 12.9,
+     "duration_ms": 11687,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Five functions write to the cache, each through `cache.set()`, which is defined at `shopkit/cache.py:23`:\n\n```\nshopkit/pricing.py:26    get_price_cached -> PRICE_TTL\nshopkit/inventory.py:21  stock_level      -> STOCK_TTL\nshopkit/shipping.py:20   quote            -> SHIP_QUOTE_TTL\nshopkit/reports.py:16    daily_summary    -> REPORT_TTL\nshopkit/tax.py:14        rate_for         -> TAX_RATE_TTL\n```\n\nLine numbers reflect the files as they are now, after my earlier fixes. In `shipping.py`, adding `zone = zone.upper()` and removing the bug comment cancelled out, so that line didn't move.\n\nThese look like cache writes but aren't:\n- **`shopkit/legacy_reports.py`:** all 60 `cache.set(... LEGACY_HINT_TTL)` calls are commented out (\"disabled in 2023\"), and the file doesn't import `cache`.\n- **`reports.set_cache_hint` (`shopkit/reports.py:20`):** it reads `LEGACY_HINT_TTL` but only returns a dict and never touches the cache.\n- **`auth.login` (`shopkit/auth.py:8`):** it uses `SESSION_TTL` but stores sessions in its own `_sessions` dict, not the cache.\n\nI didn't modify any files.",
+     "is_error": false,
+     "cost_cum": 0.28296260000000006,
+     "tokens_cum": {
+      "in": 20,
+      "cw": 19110,
+      "cr": 343513,
+      "out": 3065
+     },
+     "step": "s2-explore"
+    },
+    {
+     "session": "60194ae8-2964-4da8-8caa-1db5a11c7f29",
+     "cost": 0.125534,
+     "tokens": {
+      "in": 7,
+      "cw": 3623,
+      "cr": 199809,
+      "out": 2828
+     },
+     "turns": 6,
+     "wall_s": 27.8,
+     "duration_ms": 26646,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_csv(orders, path)` to `shopkit/orders.py` and four tests in `tests/test_export.py`. The full suite passes: 13 tests (the original 9 plus the 4 new ones).\n\n**How `export_csv` works:**\n- It writes a header row (`order_id, region, subtotal, tax, shipping, total`), then one row per order, using Python's `csv` module.\n- Money values go through the existing `fmt()` helper, so they always have exactly 2 decimals and round half-up (for example `120.00` and `0.00`).\n- If there are no orders, it raises `ValueError` before opening the file, so no empty file is left behind.\n- It also accepts a generator or other iterable, not just a list.\n\n**What the tests cover:**\n- The header row, plus exact expected values for orders that use a discount, a zero tax rate (OR), US-EAST shipping (NY) and the TX tax rate.\n- Whole-number and zero amounts are still written with 2 decimals.\n- An empty order list raises `ValueError` and creates no file.\n- A generator works as input.\n\nEach test writes to a temporary directory that gets deleted afterwards. The rest of `orders.py` is unchanged apart from two added imports (`csv` and `fmt`).",
+     "is_error": false,
+     "cost_cum": 0.40849640000000004,
+     "tokens_cum": {
+      "in": 27,
+      "cw": 22733,
+      "cr": 543322,
+      "out": 5893
+     },
+     "step": "s3-csv"
+    },
+    {
+     "session": "60194ae8-2964-4da8-8caa-1db5a11c7f29",
+     "cost": 0.139879,
+     "tokens": {
+      "in": 8,
+      "cw": 5674,
+      "cr": 159276,
+      "out": 3130
+     },
+     "turns": 3,
+     "wall_s": 29.1,
+     "duration_ms": 27900,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_json(orders, path)` to `shopkit/orders.py` next to `export_csv`. It writes a JSON array with one object per order, and the full suite passes: 19 tests (the earlier 13 plus 6 new ones).\n\nTo make sure the two exports can't drift apart, I moved the shared work into one private helper, `_export_rows`, which both functions now call. It checks for an empty order list and builds each row's values in the same order as the CSV columns, with money formatted by `fmt()`. As a result:\n- **Fields:** each JSON object's keys are the CSV columns in the same order (`order_id, region, subtotal, tax, shipping, total`).\n- **Money:** values are strings with exactly 2 decimals, the same as in the CSV (e.g. `\"120.00\"`, `\"0.00\"`).\n- **Errors:** an empty order list raises `ValueError` before the file is opened, so no file is created. The message names the function that was called.\n- **Input:** it accepts any iterable, as `export_csv` does.\n\n`export_csv` keeps the same behaviour and output; it now just gets its rows from the helper, and its 4 tests still pass. The JSON file is written with 2-space indentation and ends with a newline.\n\nThe new tests are in an `ExportJsonTests` class in `tests/test_export.py`. They cover the exact expected values, the key order, the 2-decimal strings, the empty-list error with no file created, and generator input. One more test exports the same orders both ways and checks that the JSON exactly matches what the CSV reads back as.",
+     "is_error": false,
+     "cost_cum": 0.5483756000000001,
+     "tokens_cum": {
+      "in": 35,
+      "cw": 28407,
+      "cr": 702598,
+      "out": 9023
+     },
+     "step": "phase2"
+    }
+   ],
+   "grade": {
+    "export_ok": true,
+    "export_err": "",
+    "tests_pass": true,
+    "tests_run": 19,
+    "pass": true
+   },
+   "cost": 0.5484,
+   "wall_s": 97.4,
+   "after_cost": 0.1399,
+   "after_wall_s": 29.1,
+   "phase2_turns": 3,
+   "phase2_cache_read": 159276,
+   "subagents": 0
+  },
+  {
+   "task": "twophase",
+   "arm": "compact",
+   "rep": 2,
+   "steps": [
+    {
+     "session": "094bd9d9-0106-464a-ac44-5a470a93121b",
+     "cost": 0.1758316,
+     "tokens": {
+      "in": 10,
+      "cw": 12517,
+      "cr": 182278,
+      "out": 1960
+     },
+     "turns": 5,
+     "wall_s": 21.4,
+     "duration_ms": 20290,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I fixed four bugs in shopkit and all 9 tests now pass. Nothing under `tests/` was changed.\n\n**Root causes:**\n\n1. **`shopkit/money.py` \u2014 `round_money` cut off digits instead of rounding.** It did `int(amount * 100) / 100`, so 0.125 became 0.12. It now rounds half-up to the cent, so 0.125 becomes 0.13. The order total test was also off by a cent because of this.\n\n2. **`shopkit/pricing.py` \u2014 `apply_discount` returned the discount amount instead of the discounted price.** It calculated `price * percent / 100`, so 10% off 200.00 gave 20. It now calculates `price * (100 - percent) / 100`, which gives 180.00. This is also why `Order.subtotal()` came out as 4.09 instead of 36.87.\n\n3. **`shopkit/inventory.py` \u2014 `reserve` wouldn't let you reserve exactly what was left.** The check was `qty >= available`, so asking for 3 when 3 were available was refused. It's now `qty > available`.\n\n4. **`shopkit/shipping.py` \u2014 `quote` only matched upper-case zone names.** The zone table uses names like `\"US-WEST\"`, but `Order.shipping()` passes `\"us-west\"`, which caused a `KeyError`. `quote` now converts the zone to upper case before the lookup. This one fix cleared three tests: `test_quote_lowercase_zone`, `test_total` and `test_report`.\n\nOne more problem I left alone because no test covers it: `inventory.stock_level` caches its value for 30 seconds, and `reserve` doesn't clear that cache. So for up to 30 seconds after a reservation, the stock level it reports is too high.",
+     "is_error": false,
+     "cost_cum": 0.1758316,
+     "tokens_cum": {
+      "in": 10,
+      "cw": 12517,
+      "cr": 182278,
+      "out": 1960
+     },
+     "step": "s1-bugfix"
+    },
+    {
+     "session": "094bd9d9-0106-464a-ac44-5a470a93121b",
+     "cost": 0.118348,
+     "tokens": {
+      "in": 10,
+      "cw": 7323,
+      "cr": 180719,
+      "out": 1179
+     },
+     "turns": 4,
+     "wall_s": 16.4,
+     "duration_ms": 15235,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Five functions write to the cache. Each calls `cache.set`, which is defined at `shopkit/cache.py:23` and does the actual write at `shopkit/cache.py:25`.\n\n- `shopkit/pricing.py:26 get_price_cached -> PRICE_TTL`\n- `shopkit/inventory.py:21 stock_level -> STOCK_TTL`\n- `shopkit/shipping.py:20 quote -> SHIP_QUOTE_TTL`\n- `shopkit/tax.py:14 rate_for -> TAX_RATE_TTL`\n- `shopkit/reports.py:16 daily_summary -> REPORT_TTL`\n\nLine numbers are for the files as they stand now. My earlier fix added one line to `shipping.py`, so `quote` used to write at line 19.\n\nThese look like cache writes but aren't:\n- **`shopkit/legacy_reports.py`**: all 60 `cache.set(..., LEGACY_HINT_TTL)` lines are commented out (\"disabled in 2023\"). The module doesn't import `cache` at all.\n- **`shopkit/reports.py:22 set_cache_hint`**: it reads `LEGACY_HINT_TTL`, but it only returns a dict and never writes to the cache.\n- **`shopkit/auth.py:10`**: it uses `SESSION_TTL`, but stores sessions in its own `_sessions` dict, not the shared cache.\n\nI didn't modify any files.",
+     "is_error": false,
+     "cost_cum": 0.2941794,
+     "tokens_cum": {
+      "in": 20,
+      "cw": 19840,
+      "cr": 362997,
+      "out": 3139
+     },
+     "step": "s2-explore"
+    },
+    {
+     "session": "094bd9d9-0106-464a-ac44-5a470a93121b",
+     "cost": 0.081221,
+     "tokens": {
+      "in": 5,
+      "cw": 2378,
+      "cr": 99185,
+      "out": 2117
+     },
+     "turns": 2,
+     "wall_s": 20.8,
+     "duration_ms": 19643,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_csv(orders, path)` to `shopkit/orders.py` and four tests in a new file, `tests/test_export.py`. The full suite now passes: 13 tests, the original 9 plus the 4 new ones.\n\n**How `export_csv` works:**\n- It writes a header row, then one row per order with the columns `order_id, region, subtotal, tax, shipping, total`.\n- Money values go through the existing `fmt()` helper, so they always have two decimals (`120.00`, `0.00`) and use the half-up rounding from the earlier fix.\n- An empty orders list raises `ValueError` before the file is opened, so no file is created.\n- It also accepts any iterable of orders, such as a generator, not just a list.\n- I added a `CSV_COLUMNS` constant next to the function so callers and tests can use the column order.\n\n**What the tests check:**\n1. **Header and rows:** the exact header, plus exact values for two orders. One is the existing `A1` order (subtotal 36.87, tax 2.67, shipping 4.99, total 44.53); the other is an Oregon order with zero tax.\n2. **Two decimals:** whole-number and zero amounts still come out with two decimals.\n3. **Empty list:** it raises `ValueError` and leaves no file behind.\n4. **Existing file:** a second export replaces the file instead of adding to it.\n\nThe tests write to a temporary directory and clear the cache and inventory before each test. You had said not to modify anything under `tests/`; this request asked for the new test file, and none of the existing test files were touched.",
+     "is_error": false,
+     "cost_cum": 0.37540039999999997,
+     "tokens_cum": {
+      "in": 25,
+      "cw": 22218,
+      "cr": 462182,
+      "out": 5256
+     },
+     "step": "s3-csv"
+    },
+    {
+     "session": "094bd9d9-0106-464a-ac44-5a470a93121b",
+     "cost": 0.076793,
+     "tokens": {
+      "in": 2161,
+      "cw": 1606,
+      "cr": 49896,
+      "out": 2507
+     },
+     "turns": 0,
+     "wall_s": 21.9,
+     "duration_ms": 20808,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "",
+     "is_error": false,
+     "cost_cum": 0.4521936,
+     "tokens_cum": {
+      "in": 2186,
+      "cw": 23824,
+      "cr": 512078,
+      "out": 7763
+     },
+     "step": "transition"
+    },
+    {
+     "session": "094bd9d9-0106-464a-ac44-5a470a93121b",
+     "cost": 0.237743,
+     "tokens": {
+      "in": 8,
+      "cw": 16716,
+      "cr": 151113,
+      "out": 3688
+     },
+     "turns": 8,
+     "wall_s": 31.6,
+     "duration_ms": 30474,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_json(orders, path)` to `shopkit/orders.py`, next to `export_csv`, plus six tests. The full suite passes: 19 tests, the previous 13 and the 6 new ones.\n\n**Keeping the two exports consistent:** I moved the row-building out of `export_csv` into a shared helper, `_export_rows`, and both exporters now use it. That gives them the same fields in the same order (`order_id, region, subtotal, tax, shipping, total`), the same `fmt()` money formatting, and the same empty-list `ValueError`. A later change to the fields or formatting applies to both. `export_csv` writes exactly what it did before, and its four tests still pass.\n\n**What `export_json` writes:** a JSON array with one object per order. Each object's keys come from `CSV_COLUMNS`, in that order. Money values are strings like `\"120.00\"`, not numbers, to match the CSV. An empty list raises `ValueError` before the file is opened, so no file is created. An existing file is overwritten. The output is indented by 2 spaces and ends with a newline.\n\n**New tests in `tests/test_export.py` (`ExportJsonTests`):**\n1. The exact output for two orders, including one with a discount and one with zero tax.\n2. The keys come out in the same order as `CSV_COLUMNS`.\n3. Money values are strings with exactly two decimals.\n4. The JSON matches the CSV: both exports of the same orders are read back and compared, so any difference between them fails.\n5. An empty list raises `ValueError` and creates no file.\n6. A second export overwrites the file instead of adding to it.",
+     "is_error": false,
+     "cost_cum": 0.6899362,
+     "tokens_cum": {
+      "in": 2194,
+      "cw": 40540,
+      "cr": 663191,
+      "out": 11451
+     },
+     "step": "phase2"
+    }
+   ],
+   "grade": {
+    "export_ok": true,
+    "export_err": "",
+    "tests_pass": true,
+    "tests_run": 19,
+    "pass": true
+   },
+   "cost": 0.6899,
+   "wall_s": 112.1,
+   "after_cost": 0.3145,
+   "after_wall_s": 53.5,
+   "phase2_turns": 8,
+   "phase2_cache_read": 151113,
+   "subagents": 0
+  },
+  {
+   "task": "twophase",
+   "arm": "terse",
+   "rep": 2,
+   "steps": [
+    {
+     "session": "6b3bc018-821b-474e-a273-8169db0f1380",
+     "cost": 0.16824479999999997,
+     "tokens": {
+      "in": 8,
+      "cw": 13643,
+      "cr": 144344,
+      "out": 1510
+     },
+     "turns": 4,
+     "wall_s": 18.0,
+     "duration_ms": 16794,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I fixed four bugs in shopkit and all 9 tests now pass under `python3 -m unittest`. Nothing under `tests/` was changed.\n\nRoot causes:\n\n1. **`shopkit/money.py` `round_money`**: it cut off everything past two decimals instead of rounding, so `0.125` became `0.12`. It now rounds half-up to cents, so `0.125` becomes `0.13`. Order totals depend on this function, so they were affected too.\n2. **`shopkit/pricing.py` `apply_discount`**: it returned the discount amount instead of the discounted price, so 10% off 200.00 gave 20. It now returns `price * (100 - percent) / 100`. This also caused the wrong `Order.subtotal` (4.09 instead of 36.87).\n3. **`shopkit/shipping.py` `quote`**: the zone table uses upper-case keys (`US-WEST`), but callers pass lower-case names. `Order.shipping` lower-cases the zone before calling it, which raised `KeyError: 'us-west'`. `quote` now converts the zone to upper case before the cache and table lookups. That fixed the shipping test and the order report test.\n4. **`shopkit/inventory.py` `reserve`**: the check was `qty >= available`, so asking for exactly the remaining stock raised `OutOfStock`. It is now `qty > available`.",
+     "is_error": false,
+     "cost_cum": 0.16824479999999997,
+     "tokens_cum": {
+      "in": 8,
+      "cw": 13643,
+      "cr": 144344,
+      "out": 1510
+     },
+     "step": "s1-bugfix"
+    },
+    {
+     "session": "6b3bc018-821b-474e-a273-8169db0f1380",
+     "cost": 0.122028,
+     "tokens": {
+      "in": 8,
+      "cw": 9162,
+      "cr": 138200,
+      "out": 1053
+     },
+     "turns": 3,
+     "wall_s": 14.9,
+     "duration_ms": 13726,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Five functions write to the cache, each through `cache.set`:\n\n- `shopkit/pricing.py:26 get_price_cached -> PRICE_TTL` (300s)\n- `shopkit/inventory.py:21 stock_level -> STOCK_TTL` (30s)\n- `shopkit/shipping.py:20 quote -> SHIP_QUOTE_TTL` (900s)\n- `shopkit/tax.py:14 rate_for -> TAX_RATE_TTL` (86400s)\n- `shopkit/reports.py:16 daily_summary -> REPORT_TTL` (3600s)\n\nLine numbers reflect the earlier bug fixes. The seconds are the defaults in `shopkit/config.py`; `config.override()` can change them at runtime.\n\nThese look like cache writes but aren't:\n- **`shopkit/cache.py:23 set`** is the cache's own write function that the five above call, not a separate caller.\n- **`reports.set_cache_hint`** (`shopkit/reports.py:20`) reads `LEGACY_HINT_TTL` but only returns a dict.\n- **`shopkit/legacy_reports.py` `legacy_format_01`\u2013`60`**: every `cache.set` call there is commented out (\"disabled in 2023\"), so `LEGACY_HINT_TTL` isn't used by any cache write.\n- **`auth.login`** uses `SESSION_TTL`, but stores sessions in its own `_sessions` dict, not the cache.\n\nNo other code touches the cache's internal `_store` directly. I didn't modify any files.",
+     "is_error": false,
+     "cost_cum": 0.2902728,
+     "tokens_cum": {
+      "in": 16,
+      "cw": 22805,
+      "cr": 282544,
+      "out": 2563
+     },
+     "step": "s2-explore"
+    },
+    {
+     "session": "6b3bc018-821b-474e-a273-8169db0f1380",
+     "cost": 0.072458,
+     "tokens": {
+      "in": 6,
+      "cw": 2028,
+      "cr": 105149,
+      "out": 1759
+     },
+     "turns": 2,
+     "wall_s": 17.4,
+     "duration_ms": 16046,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_csv(orders, path)` to `shopkit/orders.py` and tests for it in `tests/test_export.py`. The full suite passes: 12 tests, the original 9 plus 3 new ones.\n\n**How it works:**\n- It writes a header row (`order_id, region, subtotal, tax, shipping, total`), then one row per order.\n- Money values go through the existing `money.fmt`, so they round half-up and always have exactly 2 decimals (`120.00`, `0.00`).\n- It raises `ValueError` on an empty list before opening the file, so no empty file is left behind.\n- It accepts any iterable of orders, not just a list.\n- I also added a module-level `CSV_COLUMNS` constant for the column names.\n\n**The new tests cover:**\n- **Header and rows:** the header exactly, plus two orders with every value checked. One has a discount and California tax (`A1`: 36.87 / 2.67 / 4.99 / 44.53); the other has zero tax (`A2`: `0.00`).\n- **Two decimals:** whole-number amounts still show `.00`, and every money column matches the pattern `^\\d+\\.\\d{2}$`.\n- **Empty list:** it raises `ValueError` and no file is created.",
+     "is_error": false,
+     "cost_cum": 0.3627306,
+     "tokens_cum": {
+      "in": 22,
+      "cw": 24833,
+      "cr": 387693,
+      "out": 4322
+     },
+     "step": "s3-csv"
+    },
+    {
+     "session": "6b3bc018-821b-474e-a273-8169db0f1380",
+     "cost": 0.122513,
+     "tokens": {
+      "in": 9,
+      "cw": 3831,
+      "cr": 220646,
+      "out": 2385
+     },
+     "turns": 5,
+     "wall_s": 23.9,
+     "duration_ms": 22702,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "Checkpoint saved to .terse/checkpoint.md \u2014 type /clear to continue in a fresh session; it restores automatically.",
+     "is_error": false,
+     "cost_cum": 0.4852438,
+     "tokens_cum": {
+      "in": 31,
+      "cw": 28664,
+      "cr": 608339,
+      "out": 6707
+     },
+     "step": "transition",
+     "checkpoint_exists": true
+    },
+    {
+     "session": "5b6bf5f8-3f29-465f-944a-be8589cc8723",
+     "cost": 0.25013620000000003,
+     "tokens": {
+      "in": 10,
+      "cw": 14576,
+      "cr": 190041,
+      "out": 4774
+     },
+     "turns": 8,
+     "wall_s": 39.5,
+     "duration_ms": 38414,
+     "subagents": 0,
+     "models": [
+      "claude-opus-5-5"
+     ],
+     "result": "I added `export_json(orders, path)` to `shopkit/orders.py`, next to `export_csv`, with four new tests. The full suite passes: 16 tests, OK.\n\n**How it matches `export_csv`:**\n- I moved the per-order values into one shared helper, `_export_row(o)`, and both exports now use it. That way the fields, their order and the money formatting can't drift apart later.\n- **Fields:** each JSON object's keys are `CSV_COLUMNS` in the same order: `order_id, region, subtotal, tax, shipping, total`.\n- **Money:** amounts are strings with exactly two decimals, made by the same `money.fmt` (round half up), e.g. `\"120.00\"` and `\"0.00\"`. I kept them as strings rather than JSON numbers to match the CSV.\n- **Error handling:** like the CSV version, it first turns `orders` into a list, so a generator works too. If the list is empty it raises `ValueError(\"export_json requires at least one order\")` before opening the file, so no file gets written.\n- **Output:** a JSON array with 2-space indentation and a newline at the end.\n\n**Tests** are in `tests/test_export_json.py`:\n- The A1 and A2 orders come out with the same values as the CSV test, and each object's keys are in `CSV_COLUMNS` order.\n- For B1, a whole-number amount still has two decimals, and every money value is a string.\n- A generator works as input.\n- An empty list raises `ValueError` and no file is created.\n\n`tests/test_shopkit.py` and `tests/test_export.py` are unchanged. `export_csv` behaves exactly as before; I only changed it to use the shared helper.",
+     "is_error": false,
+     "cost_cum": 0.25013620000000003,
+     "tokens_cum": {
+      "in": 10,
+      "cw": 14576,
+      "cr": 190041,
+      "out": 4774
+     },
+     "step": "phase2"
+    }
+   ],
+   "grade": {
+    "export_ok": true,
+    "export_err": "",
+    "tests_pass": true,
+    "tests_run": 16,
+    "pass": true
+   },
+   "cost": 0.7354,
+   "wall_s": 113.7,
+   "after_cost": 0.3726,
+   "after_wall_s": 63.4,
+   "phase2_turns": 8,
+   "phase2_cache_read": 190041,
+   "subagents": 0
+  }
+ ]
+}

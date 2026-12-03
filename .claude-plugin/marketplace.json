@@ -1,0 +1,7 @@
+{
+  "name": "terse",
+  "owner": { "name": "phanipaladugula" },
+  "plugins": [
+    { "name": "terse", "source": "./", "description": "Cut Claude Code token usage without cutting quality." }
+  ]
+}

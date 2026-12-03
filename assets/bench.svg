@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 298" role="img" aria-label="Benchmark cost per scenario, Terse vs baseline">
+<style>
+text{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:12px}
+.bg{fill:#fbfbfa;stroke:#8a8a8f} .l{fill:#57575a} .v{fill:#18181a} .h{fill:#18181a;font-size:12.5px}
+.b{fill:#b4b4b8} .t{fill:#18181a}
+@media (prefers-color-scheme:dark){.bg{fill:#131313;stroke:#6a6a6a} .l{fill:#a3a3a3} .v,.h{fill:#e6e6e6} .b{fill:#3e3e3e} .t{fill:#ffffff}}
+</style>
+<rect x="0.5" y="0.5" width="759" height="297" class="bg"/>
+<text x="20" y="24" class="h">Measured cost per scenario · opus · lower is better · same quality gate</text>
+<text x="318" y="55" text-anchor="end" class="l">Bug fix · plain Claude Code</text><rect x="330" y="43" width="239.8" height="16" rx="2" class="b"/><text x="577.8" y="55" class="v">$0.241</text><text x="318" y="89" text-anchor="end" class="l">Bug fix · Terse</text><rect x="330" y="77" width="169.9" height="16" rx="2" class="t"/><text x="507.9" y="89" class="v">$0.171</text><text x="318" y="123" text-anchor="end" class="l">Codebase question · plain</text><rect x="330" y="111" width="135.6" height="16" rx="2" class="b"/><text x="473.6" y="123" class="v">$0.136</text><text x="318" y="157" text-anchor="end" class="l">Codebase question · Terse</text><rect x="330" y="145" width="148.1" height="16" rx="2" class="t"/><text x="486.1" y="157" class="v">$0.149</text><text x="318" y="191" text-anchor="end" class="l">Small (~50k) session → next phase · keep going</text><rect x="330" y="179" width="149.9" height="16" rx="2" class="b"/><text x="487.9" y="191" class="v">$0.150</text><text x="318" y="225" text-anchor="end" class="l">Small (~50k) session → next phase · /compact</text><rect x="330" y="213" width="323.2" height="16" rx="2" class="b"/><text x="661.2" y="225" class="v">$0.324</text><text x="318" y="259" text-anchor="end" class="l">Small (~50k) session → next phase · Terse checkpoint</text><rect x="330" y="247" width="340.0" height="16" rx="2" class="t"/><text x="678.0" y="259" class="v">$0.341</text>
+</svg>
