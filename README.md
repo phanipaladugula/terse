@@ -12,7 +12,30 @@
 /plugin install terse@terse
 ```
 
-Restart Claude Code. The hooks then run on their own. There are no new commands to learn, and the only habit Terse asks for is typing `/clear` when it tells you a checkpoint is saved.
+Restart Claude Code, then **start with the audit:**
+
+```
+/terse:setup
+```
+
+`/terse:setup` audits **your** setup first and changes nothing until you choose:
+
+1. **Read-only audit.** It lists every MCP server you have (user, project, `.mcp.json`, Claude Desktop) with how often each was *actually called* in your transcripts. It also checks your settings (auto-compact window, tool search, subagent model), oversized CLAUDE.md files, and usage patterns (long sessions, subagent share, screenshot pile-up).
+2. **Evidence for each finding.** Every finding shows its numbers, an honest impact estimate, and its quality risk.
+3. **You pick.** It asks a multi-select question per group. Nothing is pre-selected.
+4. **It applies only your picks.** It shows a dry run first, backs up every file it touches, and `apply_setup.py --undo` restores everything.
+
+After that, the hooks run on their own. The only habit Terse asks for is typing `/clear` when it tells you a checkpoint is saved.
+
+## Where Terse can cost *more* (read this)
+
+Measured in this repo's own benchmark, not hidden:
+
+- **Checkpoints in small sessions.** Below ~250k context, a checkpoint + `/clear` costs more than just continuing (**+115%** in the test), because the fresh session re-reads files. That's why the guard stays quiet until 250k. If you `/clear` early on your own, you pay this.
+- **The fresh session after a checkpoint is a little slower** for its first few turns (56s vs 49s after `/compact` in the test).
+- **Some tasks see no gain.** The codebase question came out **+9%** (within noise at n=2).
+- **Removing unused MCP servers is mostly cleanup.** With tool search on (the default), unused servers cost little per turn. Don't expect big savings from that alone.
+- **The big projected win (−37%) is a replay projection**, not a measurement. Verify it on your own usage with `analyze_usage.py --split`.
 
 ---
 
@@ -48,6 +71,7 @@ python3 scripts/analyze_usage.py --days 30
 | **Subagent guard** | A subagent that passes 160k context is told to report back now. The parent can resume it with `SendMessage`; it doesn't respawn and re-read everything. | none: the work continues, it just stops dragging context |
 | **`terse:scout` agent** | Read-only exploration on Sonnet with `maxTurns` and a 150k compaction window. Returns ≤250 words with `file:line` refs, not file dumps. | Sonnet is excellent at search/read; implementation stays on your model |
 | **Session rules** (injected once, ~350 tokens) | Batch independent tool calls (fewer turns = fewer full re-reads). grep, then read with offset/limit. Never re-read unchanged files. Pipe noisy logs through `tail`. Crop screenshots and prefer DOM/a11y data. | none |
+| **`/terse:setup`** | Audits MCP servers (with real call counts), settings, CLAUDE.md and usage, then **asks** what to change and applies only your picks, with backup and undo. | none: you choose |
 | **Analyzer + replay simulator** | Shows *your* biggest leaks, and proves the change afterwards with `--split <install-date>`. | — |
 
 ### How it differs from `/compact` and `/clear`
@@ -157,10 +181,11 @@ Everything runs locally. The hooks read only the current session's transcript ta
 ```
 .claude-plugin/   plugin + marketplace manifests
 hooks/            terse_hook.py (session-start, guard) + hooks.json
+skills/setup      audit → ask → apply (with backup/undo)
 skills/terse      audit & tuning playbook
 skills/checkpoint structured checkpoint writer
 agents/scout.md   Sonnet read-only explorer
-scripts/          analyze_usage.py, simulate.py
+scripts/          audit_setup.py, apply_setup.py, analyze_usage.py, simulate.py
 bench/            fixture generator, A/B runner, report, raw results
 assets/hero/      the figure above (anatomy kit build script)
 ```

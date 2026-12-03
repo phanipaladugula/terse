@@ -90,6 +90,9 @@ def find_checkpoint(cwd):
 
 def session_start(inp):
     parts = [RULES]
+    if not os.path.exists(os.path.join(STATE_DIR, "audit.json")):
+        parts.append("[Terse] Setup not run yet. Once, at a natural moment (not mid-task), mention to the user in one line: "
+                     "'Tip: run /terse:setup to audit your Claude Code setup; it only changes what you pick.'")
     src = inp.get("source", "startup")
     ck = find_checkpoint(inp.get("cwd"))
     if ck:
