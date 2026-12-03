@@ -50,7 +50,7 @@ python3 scripts/analyze_usage.py --days 30
 | **Session rules** (injected once, ~350 tokens) | Batch independent tool calls (fewer turns = fewer full re-reads). grep, then read with offset/limit. Never re-read unchanged files. Pipe noisy logs through `tail`. Crop screenshots and prefer DOM/a11y data. | none |
 | **Analyzer + replay simulator** | Shows *your* biggest leaks, and proves the change afterwards with `--split <install-date>`. | — |
 
-### Why it beats `/compact` and `/clear`
+### How it differs from `/compact` and `/clear`
 
 |  | `/clear` | `/compact` | **Terse checkpoint → `/clear`** |
 |---|---|---|---|
@@ -66,7 +66,7 @@ python3 scripts/analyze_usage.py --days 30
 
 `bench/run_bench.py` runs headless Claude Code (`claude -p`) on a generated project with planted bugs, decoys and noisy logs. Each run gets a fresh copy, an identical prompt and the same model, and is **graded automatically**: the test suite must pass, tests must be untouched, the answer must have 5/5 correct facts with no decoys, and the JSON export must match the CSV conventions byte for byte. Cost is Claude Code's own `total_cost_usd`, which includes subagents.
 
-Model: `opus` · 14 graded runs · cost = Claude Code's own `total_cost_usd` (includes subagents) · time = wall clock.
+Model: `opus` · 23 graded runs · cost = Claude Code's own `total_cost_usd` (includes subagents) · time = wall clock.
 
 | Scenario | Runs | Quality (pass) | Avg cost | Avg time | Avg turns | Subagents |
 |---|---|---|---|---|---|---|
@@ -77,19 +77,25 @@ Model: `opus` · 14 graded runs · cost = Claude Code's own `total_cost_usd` (in
 | Small (~50k) session → next phase · keep going (next phase only) | 2 | 2/2 | $0.150 | 31s | 6 | 0.0 |
 | Small (~50k) session → next phase · /compact (next phase only) | 2 | 2/2 | $0.324 | 57s | 8 | 0.0 |
 | Small (~50k) session → next phase · Terse checkpoint (next phase only) | 2 | 2/2 | $0.341 | 58s | 13 | 0.0 |
+| Long session (25–125k measured) → next phase · keep going (next phase only) | 3 | 3/3 | $0.153 | 28s | 6 | 2.0 |
+| Long session (25–125k measured) → next phase · /compact (next phase only) | 3 | 3/3 | $0.333 | 49s | 5 | 0.0 |
+| Long session (25–125k measured) → next phase · Terse checkpoint (next phase only) | 3 | 3/3 | $0.329 | 56s | 14 | 2.0 |
 
 - **Bug fix · Terse** vs *plain Claude Code*: cost **-29%**, time **-8%**
 - **Codebase question · Terse** vs *plain*: cost **+9%**, time **+12%**
 - **Small (~50k) session → next phase · Terse checkpoint** vs *keep going*: cost **+127%**, time **+87%**
 - **Small (~50k) session → next phase · Terse checkpoint** vs */compact*: cost **+5%**, time **+2%**
+- **Long session (25–125k measured) → next phase · Terse checkpoint** vs *keep going*: cost **+115%**, time **+102%**
+- **Long session (25–125k measured) → next phase · Terse checkpoint** vs */compact*: cost **-1%**, time **+13%**
 
 <picture><img alt="Benchmark cost per scenario" src="assets/bench.svg"></picture>
 
 **Reading this honestly**
-- Terse's session rules paid off on the bug fix: **−29% cost, −8% time, same 2/2 pass**. Batching calls and trimming noisy test output meant 4 turns instead of 6.
-- The codebase question came out +9%, which is within noise at n=2.
-- **The small-session rows are a deliberate stress test, and Terse loses them.** At ~50k context a checkpoint costs more than just continuing. That's why Terse's guard only asks for one at **250k**, where every turn re-reads 5× more. The ~180k-context head-to-head is in progress; its results will be added here.
-- n=2 per arm. Treat these as directional, then verify on your own history with the analyzer's `--split`.
+- **Bug fix:** Terse's session rules cut cost **29%** and time **8%** at the same 2/2 pass. It needed 4 turns instead of 6.
+- **Codebase question:** +9%, within noise at n=2.
+- **Checkpoint vs `/compact`, same history, n=3:** a tie on total cost (**−1%**). Making the checkpoint is **19% cheaper** than `/compact`'s summarization pass ($0.108 vs $0.133), and every run passed the quality gate. What Terse adds over `/compact` is *timing* (it asks at 250k, while auto-compact waits for the window limit) and a structured, file-backed state that survives `/clear`.
+- **Keep going was cheapest in these runs, and that's expected.** Claude streamed the big log instead of keeping it all, so these sessions only reached 25–125k per turn. Below ~250k, just continuing beats any reset, which is exactly why Terse's guard stays quiet until 250k. Reproducing 250k+ sessions reliably costs far more than this benchmark's budget, so the evidence for that range is the replay of real history below (−37% projected).
+- An earlier version of the checkpoint skill took 6 turns to write and lost to `/compact` ($0.68 vs $0.35). The skill now writes in a single turn. Both runs are kept in `bench/results/` (`opus_long.json` = before the fix, `opus_long_v2.json` = after).
 
 Raw data: [`bench/results/`](bench/results/). Reproduce: `python3 bench/run_bench.py --out results.json --reps 2 --model opus`.
 

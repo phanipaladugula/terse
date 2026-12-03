@@ -123,7 +123,7 @@ def guard(inp):
         return
     if ctx >= HARD and band_once(key, 2 + (ctx - HARD) // 100_000):
         emit(event, f"[Terse] Context is {k}k tokens: each turn now re-reads ~{k}k. At the next safe boundary "
-                    f"(tests green / step done) run the terse:checkpoint skill, then tell the user in one line: "
+                    f"(tests green / step done) run the terse:checkpoint skill (one Write call, no exploration), then tell the user in one line: "
                     f"'Checkpoint saved - type /clear to continue cheaper; it restores automatically.' "
                     f"Don't stop mid-edit.")
     elif SOFT <= ctx < HARD and band_once(key, 1):

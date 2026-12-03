@@ -5,7 +5,9 @@ description: Save the current task state to .terse/checkpoint.md so the user can
 
 # Terse checkpoint
 
-Write `.terse/checkpoint.md` at the repo root (create `.terse/`, and add `.terse/` to `.gitignore` if the project has one and it is not listed). Overwrite the previous checkpoint, but carry forward anything from it that is still true.
+**Do it in ONE turn: a single Write call, from what you already know.** At this point every extra turn re-reads the whole large context, and that is exactly the cost the checkpoint is meant to stop. Do not read files, grep, run tests, or run git to "refresh" your memory first. Everything you need is already in this conversation. If something is uncertain, mark it UNVERIFIED and let the next session check it cheaply. (The only exception: if you genuinely don't know the branch, put `git status --short -b` in the *same* message as the Write, not before it.)
+
+Write `.terse/checkpoint.md` at the repo root. The Write tool creates `.terse/`. Overwrite any previous checkpoint, carrying forward what is still true. Don't edit `.gitignore` now; mention it in the checkpoint's Next steps if `.terse/` isn't ignored.
 
 The next session will see ONLY this file plus the repo. Write it for a capable engineer who has never seen this conversation. Be specific: paths, line numbers, exact commands, exact error strings. No narrative.
 
